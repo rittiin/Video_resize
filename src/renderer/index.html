@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:" />
+  <title>Video Resizer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- ===== Toolbar ===== -->
+    <header class="toolbar">
+      <div class="brand">
+        <div class="logo">▶</div>
+        <div>
+          <div class="brand-name">Video Resizer</div>
+          <div class="brand-sub">แปลงไฟล์วิดีโอ เสียง รูปภาพ</div>
+        </div>
+      </div>
+      <div class="tb-group">
+        <button class="tb" id="tbOutput" title="เปิดโฟลเดอร์ปลายทาง"><span class="ico">📂</span><span>โฟลเดอร์ปลายทาง</span></button>
+        <button class="tb" id="tbOptions" title="ตั้งค่าโปรแกรม"><span class="ico">⚙️</span><span>ตัวเลือก</span></button>
+      </div>
+      <div class="tb-sep"></div>
+      <div class="tb-group">
+        <button class="tb" id="tbRemove" title="ลบงานที่เลือก (Delete)"><span class="ico">✖️</span><span>ลบ</span></button>
+        <button class="tb" id="tbClear" title="ล้างรายการทั้งหมด"><span class="ico">🧹</span><span>ล้างรายการ</span></button>
+      </div>
+      <div class="tb-sep"></div>
+      <div class="tb-group">
+        <button class="tb" id="tbStop" disabled><span class="ico">⏹️</span><span>หยุด</span></button>
+        <button class="tb tb-start" id="tbStart"><span class="ico">▶️</span><span>เริ่ม</span></button>
+      </div>
+    </header>
+
+    <div class="body">
+      <!-- ===== Sidebar: categories / formats ===== -->
+      <aside class="sidebar" id="sidebar"></aside>
+
+      <!-- ===== Task list ===== -->
+      <section class="tasks" id="taskArea">
+        <div class="table-wrap">
+          <table class="task-table">
+            <thead>
+              <tr>
+                <th class="c-icon"></th>
+                <th>แหล่งที่มา</th>
+                <th class="c-size">ขนาด</th>
+                <th class="c-out">ผลลัพธ์</th>
+                <th class="c-status">สถานะ</th>
+                <th>ปลายทาง</th>
+              </tr>
+            </thead>
+            <tbody id="taskBody"></tbody>
+          </table>
+          <div class="empty" id="emptyState">
+            <div class="empty-ico">🎞️</div>
+            <div class="empty-title">ยังไม่มีงาน</div>
+            <div>1. คลิกเลือกรูปแบบไฟล์ที่ต้องการทางซ้าย (เช่น <b>MP4</b>)</div>
+            <div>2. เพิ่มไฟล์หรือโฟลเดอร์ ตั้งค่า แล้วกด <b>ตกลง</b></div>
+            <div>3. กด <b>▶ เริ่ม</b> เพื่อแปลงไฟล์</div>
+            <div class="muted">หรือลากไฟล์/โฟลเดอร์มาวางที่หน้าต่างนี้</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===== Status bar ===== -->
+    <footer class="statusbar">
+      <span class="sb-item sb-path" id="sbOut" title="โฟลเดอร์ปลายทาง">📁 —</span>
+      <button class="link" id="sbChangeOut">เปลี่ยน</button>
+      <span class="sb-item" id="sbCount">0 งาน</span>
+      <span class="sb-item" id="sbTime">⏱ 00:00</span>
+      <span class="sb-item" id="sbHw">ตรวจสอบฮาร์ดแวร์...</span>
+      <span class="sb-flex"></span>
+      <label class="sb-item">เมื่อเสร็จ:
+        <select id="afterDone">
+          <option value="none">ไม่ต้องทำอะไร</option>
+          <option value="open">เปิดโฟลเดอร์ปลายทาง</option>
+          <option value="quit">ปิดโปรแกรม</option>
+          <option value="shutdown">ปิดเครื่องคอมพิวเตอร์</option>
+        </select>
+      </label>
+    </footer>
+  </div>
+
+  <!-- ===== Add task dialog (per format) ===== -->
+  <div class="modal hidden" id="addModal">
+    <div class="dialog dialog-lg">
+      <div class="dlg-head">
+        <div class="tile-ico" id="addIco"></div>
+        <div>
+          <div class="dlg-title" id="addTitle"></div>
+          <div class="muted small" id="addDesc"></div>
+        </div>
+        <button class="x" data-close>×</button>
+      </div>
+      <div class="dlg-body add-body">
+        <div class="add-files">
+          <div class="mini-toolbar">
+            <button class="btn" id="addFiles">➕ เพิ่มไฟล์</button>
+            <button class="btn" id="addFolder">📁 เพิ่มโฟลเดอร์</button>
+            <label class="check inline"><input type="checkbox" id="addRecursive" checked /> รวมโฟลเดอร์ย่อย</label>
+            <span class="flex"></span>
+            <button class="btn icon" id="addUp" title="เลื่อนขึ้น">▲</button>
+            <button class="btn icon" id="addDown" title="เลื่อนลง">▼</button>
+            <button class="btn" id="addRemove">ลบ</button>
+            <button class="btn" id="addClear">ล้าง</button>
+          </div>
+          <div class="file-wrap" id="addDrop">
+            <table class="file-table">
+              <thead><tr><th>#</th><th>ไฟล์</th><th>ข้อมูล</th><th>ขนาด</th><th class="trim-col">ตัดช่วง (เริ่ม – จบ)</th></tr></thead>
+              <tbody id="addList"></tbody>
+            </table>
+            <div class="drop-hint" id="addHint">ลากไฟล์หรือโฟลเดอร์มาวางที่นี่<br /><span class="muted small">หรือกด “เพิ่มไฟล์” / “เพิ่มโฟลเดอร์”</span></div>
+          </div>
+          <div class="muted small" id="addSummary"></div>
+        </div>
+        <div class="add-settings">
+          <div class="panel-title">⚙️ ตั้งค่าผลลัพธ์</div>
+          <div id="addSettings"></div>
+        </div>
+      </div>
+      <div class="dlg-out">
+        <div class="out-row">
+          <span class="label">ปลายทาง:</span>
+          <label class="check inline"><input type="radio" name="outMode" value="same" /> โฟลเดอร์เดียวกับต้นฉบับ</label>
+          <label class="check inline"><input type="radio" name="outMode" value="custom" checked /> กำหนดเอง</label>
+          <span class="path-box" id="addOutPath">ยังไม่ได้เลือก</span>
+          <button class="btn" id="addOutPick">เลือก...</button>
+        </div>
+        <div class="out-row" id="addOutOpts">
+          <label class="check inline"><input type="checkbox" id="addKeepStructure" checked /> คงโครงสร้างโฟลเดอร์ย่อย</label>
+          <label class="check inline" id="addPerResWrap"><input type="checkbox" id="addPerRes" checked /> แยกโฟลเดอร์ตามความละเอียด</label>
+        </div>
+      </div>
+      <div class="dlg-foot">
+        <span class="muted small" id="addTaskCount"></span>
+        <span class="flex"></span>
+        <button class="btn" data-close>ยกเลิก</button>
+        <button class="btn primary" id="addOk">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Options dialog ===== -->
+  <div class="modal hidden" id="optModal">
+    <div class="dialog">
+      <div class="dlg-head">
+        <div class="tile-ico" style="background:#64748b">⚙️</div>
+        <div><div class="dlg-title">ตัวเลือก</div><div class="muted small">ตั้งค่าทั่วไปของโปรแกรม</div></div>
+        <button class="x" data-close>×</button>
+      </div>
+      <div class="dlg-body opt-body">
+        <div class="field">
+          <span>โฟลเดอร์ปลายทางเริ่มต้น</span>
+          <div class="out-row">
+            <span class="path-box" id="optOutPath">โฟลเดอร์เดียวกับต้นฉบับ</span>
+            <button class="btn" id="optOutPick">เลือก...</button>
+            <button class="btn" id="optOutSame">ใช้โฟลเดอร์ต้นฉบับ</button>
+          </div>
+        </div>
+        <label class="field"><span>จำนวนงานที่แปลงพร้อมกัน</span>
+          <select id="optConcurrency">
+            <option value="1">1 งาน (แนะนำ เมื่อใช้ฮาร์ดแวร์)</option>
+            <option value="2">2 งาน</option>
+            <option value="3">3 งาน</option>
+            <option value="4">4 งาน</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="optOverwrite" /> เขียนทับไฟล์ที่มีชื่อซ้ำ (ถ้าไม่เลือก จะเติม (1), (2) ต่อท้ายชื่อ)</label>
+        <label class="check"><input type="checkbox" id="optNotify" checked /> แจ้งเตือนเมื่อแปลงเสร็จ</label>
+        <label class="check"><input type="checkbox" id="optSound" checked /> เล่นเสียงเมื่อแปลงเสร็จ</label>
+      </div>
+      <div class="dlg-foot"><span class="flex"></span><button class="btn primary" id="optOk">บันทึก</button></div>
+    </div>
+  </div>
+
+  <!-- ===== Shutdown countdown ===== -->
+  <div class="modal hidden" id="sdModal">
+    <div class="dialog dialog-sm">
+      <div class="dlg-body center">
+        <div class="sd-ico">⏻</div>
+        <div class="dlg-title">แปลงไฟล์เสร็จแล้ว</div>
+        <div>คอมพิวเตอร์จะปิดเครื่องใน <b id="sdCount">30</b> วินาที</div>
+      </div>
+      <div class="dlg-foot"><span class="flex"></span><button class="btn primary" id="sdCancel">ยกเลิกการปิดเครื่อง</button></div>
+    </div>
+  </div>
+
+  <script src="../formats.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
